@@ -1,0 +1,217 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Irrigation Recommendation System</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f8fb;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #2c3e50;
+    }
+    form {
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      font-weight: bold;
+      display: block;
+      margin-bottom: 5px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      padding: 12px 18px;
+      background: #3498db;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    button:hover {
+      background: #2980b9;
+    }
+    .card {
+      background: #fff;
+      padding: 18px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    .highlight-water {
+      font-size: 24px;
+      font-weight: bold;
+      color: #27ae60;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .suggestions-list {
+      margin-top: 0;
+      padding-left: 20px;
+    }
+    .timestamp {
+      text-align: center;
+      margin-top: 15px;
+      font-size: 14px;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Irrigation Recommendation System</h1>
+    <form id="irrigation-form">
+      <div class="form-group">
+        <label for="crop_name">Crop Name</label>
+        <input type="text" id="crop_name" required>
+      </div>
+      <div class="form-group">
+        <label for="soil_type">Soil Type</label>
+        <select id="soil_type" required>
+          <option value="">Select Soil Type</option>
+          <option value="sandy">Sandy</option>
+          <option value="clay">Clay</option>
+          <option value="loamy">Loamy</option>
+          <option value="silt">Silt</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="plant_stage">Plant Stage</label>
+        <select id="plant_stage" required>
+          <option value="">Select Plant Stage</option>
+          <option value="seedling">Seedling</option>
+          <option value="vegetative">Vegetative</option>
+          <option value="flowering">Flowering</option>
+          <option value="fruiting">Fruiting</option>
+          <option value="mature">Mature</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="moisture_level">Soil Moisture (%)</label>
+        <input type="number" id="moisture_level" placeholder="Enter moisture level">
+      </div>
+      <div class="form-group">
+        <label for="temperature">Temperature (°C)</label>
+        <input type="number" id="temperature" placeholder="Enter temperature">
+      </div>
+      <div class="form-group">
+        <label for="humidity">Humidity (%)</label>
+        <input type="number" id="humidity" placeholder="Enter humidity">
+      </div>
+      <div class="form-group">
+        <label for="rain_forecast">Rain Forecast</label>
+        <select id="rain_forecast">
+          <option value="No">No</option>
+          <option value="Yes">Yes</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="other_conditions">Other Conditions</label>
+        <textarea id="other_conditions" placeholder="e.g., drought, pests, salinity"></textarea>
+      </div>
+      <button type="submit">Get Recommendation</button>
+    </form>
+
+    <div id="result">
+      <h2>Recommendations</h2>
+      <div class="card" id="suggestions">
+        <div id="water-amount"></div>
+        <ul id="suggestions-list" class="suggestions-list"></ul>
+      </div>
+      <div class="timestamp" id="result-timestamp"></div>
+    </div>
+  </div>
+
+  <script>
+    async function updateFormWithSensorData() {
+      try {
+        let response = await fetch("/latest-sensor-data");
+        let data = await response.json();
+        if (data.sensor_data) {
+          const sensor = data.sensor_data;
+          document.getElementById("moisture_level").value = sensor.moisture_level || "";
+          document.getElementById("temperature").value = sensor.temperature || "";
+          document.getElementById("humidity").value = sensor.humidity || "";
+          document.getElementById("rain_forecast").value = sensor.rain_forecast || "No";
+        }
+      } catch (error) {
+        console.error("Error fetching sensor data:", error);
+      }
+    }
+
+    window.onload = updateFormWithSensorData;
+    setInterval(updateFormWithSensorData, 30000);
+
+    document.getElementById("irrigation-form").addEventListener("submit", async function(e) {
+      e.preventDefault();
+
+      let data = {
+        crop_name: document.getElementById("crop_name").value,
+        soil_type: document.getElementById("soil_type").value,
+        plant_stage: document.getElementById("plant_stage").value,
+        moisture_level: document.getElementById("moisture_level").value,
+        temperature: document.getElementById("temperature").value,
+        humidity: document.getElementById("humidity").value,
+        rain_forecast: document.getElementById("rain_forecast").value,
+        other_conditions: document.getElementById("other_conditions").value
+      };
+
+      let response = await fetch("/predict-water", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+
+      let result = await response.json();
+      let waterDiv = document.getElementById("water-amount");
+      let sugList = document.getElementById("suggestions-list");
+
+      waterDiv.innerHTML = "";
+      sugList.innerHTML = "";
+
+      waterDiv.innerHTML = `<div class="highlight-water">${result.predicted_water_ml} mL</div>`;
+
+      if (result.suggestions && result.suggestions.length > 0) {
+        sugList.innerHTML = result.suggestions
+          .map(s => {
+            // Manually remove all possible numbering formats
+            let cleaned = s.replace(/^\d+\.\s*|\d+\)\s*|\d+\s+|\d+-/g, '').trim();
+            // Ensure no empty lines or invalid entries
+            return cleaned.length > 0 ? cleaned : null;
+          })
+          .filter(s => s !== null) // Remove any null entries
+          .map(s => `<li>${s}</li>`)
+          .join("");
+      }
+
+      if (result.last_updated) {
+        document.getElementById("result-timestamp").innerText = "Last updated: " + result.last_updated;
+      }
+    });
+  </script>
+</body>
+</html>
